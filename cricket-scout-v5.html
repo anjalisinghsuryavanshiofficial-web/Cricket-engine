@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cricket Scout APEX</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root { --purple:#7c3aed; --purple-d:#6d28d9; --soft:#f5f0ff; --line:#e9e3ff; --text:#1f2937; --muted:#6b7280; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #faf8ff; color: var(--text); margin: 0; padding: 18px; font-size: 14px; }
+  .container { max-width: 1100px; margin: auto; }
+  .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; gap: 10px; }
+  h1 { color: var(--purple); margin: 0; font-size: 26px; }
+  .sub { color: var(--muted); font-size: 13px; }
+  .badge { background: var(--purple); color: #fff; padding: 5px 12px; border-radius: 20px; font-size: 11px; font-weight: 800; letter-spacing: .5px; }
+  .card { background: #fff; padding: 18px; border-radius: 14px; margin-bottom: 16px; border: 1px solid var(--line); box-shadow: 0 2px 8px rgba(124,58,237,.06); }
+  .step { font-weight: 800; color: var(--purple); font-size: 13px; margin-bottom: 8px; }
+  .presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+  .preset-btn { background: var(--soft); border: 1px solid var(--line); color: var(--purple-d); padding: 11px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer; text-align: center; }
+  .preset-btn:hover { background: var(--purple); color: #fff; }
+  .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 5px; text-transform: uppercase; font-weight: 700; letter-spacing: .4px; }
+  select, input { width: 100%; padding: 10px; border-radius: 10px; border: 1px solid #d8cffa; background: #fff; color: var(--text); font-size: 14px; }
+  select:focus, input:focus { outline: 2px solid #c4b5fd; }
+  input[type=file] { padding: 8px; background: var(--soft); }
+  button.run-btn { width: 100%; padding: 11px; border-radius: 10px; border: none; background: var(--purple); color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; margin-top: 18px; }
+  button.run-btn:hover { background: var(--purple-d); }
+  button.export-btn { background: #fff; border: 1px solid var(--purple); color: var(--purple); font-weight: 700; border-radius: 10px; padding: 8px 14px; font-size: 12px; cursor: pointer; }
+  button.export-btn:hover { background: var(--soft); }
+  .table-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px; }
+  h3.title { margin: 0; color: var(--text); font-size: 17px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid #f1ecff; white-space: nowrap; }
+  th { background: var(--soft); color: var(--purple-d); font-weight: 700; }
+  tr:hover td { background: #faf7ff; }
+  .pos { color: #059669; font-weight: 700; }
+  .neg { color: #dc2626; font-weight: 700; }
+  .gold { color: #b45309; font-weight: 700; }
+  #status { color: #b45309; font-size: 13px; margin-top: 8px; font-weight: 600; }
+  .chart-wrap { height: 240px; margin-bottom: 14px; }
+  .note { color: var(--muted); font-size: 12px; margin-top: 12px; line-height: 1.5; }
+  #briefBody { font-size: 15px; line-height: 1.9; }
+  .brief-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
+  .brief-card { background: var(--soft); border-color: #d8cffa; }
+  .foot { text-align: center; color: var(--muted); font-size: 12px; margin: 8px 0 20px; }
+  .toolbar { display: grid; grid-template-columns: 2fr 1.3fr 1.1fr 1fr auto; gap: 8px; margin-bottom: 6px; }
+  .toolbar button { margin: 0; }
+  th.sortable { cursor: pointer; user-select: none; }
+  th.sortable:hover { background: #ede9fe; }
+  @media (max-width: 760px) { .toolbar { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div>
+      <h1>🏏 Cricket Scout APEX</h1>
+      <span class="sub">Quick scouting insights for batters, bowlers and match-ups</span>
+    </div>
+    <span class="badge">APEX</span>
+  </div>
+
+  <div class="card">
+    <div class="step">Step 1: Load your ball-by-ball file (all_matches.csv)</div>
+    <input type="file" id="csvFile" accept=".csv" />
+    <div id="status">Waiting for all_matches.csv...</div>
+    <div style="margin-top:14px;">
+      <label>Optional: player list (hand, bowler type, auction price)</label>
+      <input type="file" id="playerFile" accept=".csv" />
+      <div class="note" id="playerStatus">CSV with columns: player, hand, type, price. Hand = left or right. Type = pace or spin. Price is optional: a plain number means crore, or write 30 lakh. Names must match Cricsheet spelling, for example V Kohli.</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="step">Step 2: Tap a quick view (or set your own filters below)</div>
+    <div class="presets">
+      <button class="preset-btn" onclick="applyPreset('gems')">💎 Auction Hidden Gems</button>
+      <button class="preset-btn" onclick="applyPreset('chokers')">🎯 Clutch Chasers (2nd Inn)</button>
+      <button class="preset-btn" onclick="applyPreset('lucknow')">🏟️ Ekana Pitch Trap</button>
+      <button class="preset-btn" onclick="applyPreset('deathbowl')">🔥 Death Pressure Bowlers</button>
+      <button class="preset-btn" onclick="applyPreset('kohli')">⚔️ Kohli vs Bumrah</button>
+      <button class="preset-btn" onclick="applyPreset('duel')">🆚 Kohli vs Rohit</button>
+      <button class="preset-btn" onclick="applyPreset('outs')">🧩 How Kohli Gets Out</button>
+      <button class="preset-btn" onclick="applyPreset('venues')">🏟️ Venue Guide</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="controls">
+      <div>
+        <label>Scouting Module</label>
+        <select id="mode" onchange="toggleInputs()">
+          <option value="batting">Batter Strategy &amp; Auction VORP</option>
+          <option value="bowling">Bowler Pressure &amp; Control</option>
+          <option value="matchup">Head-to-Head Match-Up</option>
+          <option value="compare">Compare Two Players</option>
+          <option value="dismissals">How a Player Gets Out / Takes Wickets</option>
+          <option value="trend">Season-by-Season Trend</option>
+          <option value="venue">Venue Guide</option>
+        </select>
+      </div>
+      <div>
+        <label>Innings Situation</label>
+        <select id="inningsFilter">
+          <option value="ALL">Both Innings (1 &amp; 2)</option>
+          <option value="1">Setting Target (1st Inn)</option>
+          <option value="2">Chasing Target (2nd Inn)</option>
+        </select>
+      </div>
+      <div>
+        <label>Match Phase</label>
+        <select id="phase">
+          <option value="all">All Overs (1 to 20)</option>
+          <option value="pp">Powerplay (1 to 6)</option>
+          <option value="mid">Middle (7 to 15)</option>
+          <option value="death" selected>Death (16 to 20)</option>
+        </select>
+      </div>
+      <div>
+        <label>Venue</label>
+        <select id="venueFilter">
+          <option value="ALL">All Venues</option>
+        </select>
+      </div>
+      <div>
+        <label>Era / From Year</label>
+        <select id="year">
+          <option value="2008">All Time (2008+)</option>
+          <option value="2020">2020+</option>
+          <option value="2023" selected>2023+ (Impact Era)</option>
+          <option value="2024">2024+</option>
+          <option value="2025">2025+</option>
+        </select>
+      </div>
+      <div>
+        <label>Team (player's side)</label>
+        <select id="teamFilter"><option value="ALL">All Teams</option></select>
+      </div>
+      <div>
+        <label>Batter Hand</label>
+        <select id="handFilter" disabled><option value="ANY">Any</option><option value="left">Left-handed</option><option value="right">Right-handed</option></select>
+      </div>
+      <div>
+        <label>Bowler Type</label>
+        <select id="typeFilter" disabled><option value="ANY">Any</option><option value="pace">Pace</option><option value="spin">Spin</option></select>
+      </div>
+      <div id="minBox">
+        <label>Min Balls</label>
+        <input type="number" id="minBalls" value="40" />
+      </div>
+      <div id="maxBox">
+        <label>Max Balls (Gem Cap)</label>
+        <input type="number" id="maxBalls" value="150" />
+      </div>
+      <div id="batBox" style="display:none;">
+        <label>Batter</label>
+        <input type="text" id="batName" placeholder="V Kohli" />
+      </div>
+      <div id="bowlBox" style="display:none;">
+        <label>Bowler</label>
+        <input type="text" id="bowlName" placeholder="JJ Bumrah" />
+      </div>
+      <div id="aBox" style="display:none;"><label id="aLabel">Player</label><input type="text" id="nameA" placeholder="V Kohli" /></div>
+      <div id="bBox" style="display:none;"><label>Player B</label><input type="text" id="nameB" placeholder="RG Sharma" /></div>
+      <div id="kindBox" style="display:none;"><label>Player Type</label><select id="kind"><option value="batter">Batter</option><option value="bowler">Bowler</option></select></div>
+      <div>
+        <button class="run-btn" onclick="runAnalysis()">Run Engine</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="outputCard" style="display:none;">
+    <div class="table-header">
+      <h3 id="tableTitle" class="title">Results</h3>
+      <div style="display:flex; gap:8px;"><button class="export-btn" onclick="saveImage()">🖼 Save image</button><button class="export-btn" onclick="exportCSV()">⬇ Export CSV</button></div>
+    </div>
+    <div class="chart-wrap" id="chartContainer">
+      <canvas id="scoutChart"></canvas>
+    </div>
+    <div class="toolbar">
+      <input type="text" id="searchBox" placeholder="Search results (player, venue...)" oninput="drawTable()" />
+      <select id="fCol" onchange="drawTable()"><option value="">Filter column...</option></select>
+      <select id="fOp" onchange="drawTable()">
+        <option value=">=">is at least</option>
+        <option value="<=">is at most</option>
+        <option value="=">equals</option>
+        <option value="contains">contains</option>
+      </select>
+      <input type="text" id="fVal" placeholder="value" oninput="drawTable()" />
+      <button class="export-btn" onclick="clearView()">Clear</button>
+    </div>
+    <div class="note" id="rowCount" style="margin:0 0 8px 0;"></div>
+    <div style="overflow-x:auto;">
+      <table id="resultTable"></table>
+    </div>
+    <div class="note" id="noteBox"></div>
+  </div>
+
+  <div class="card brief-card" id="briefCard" style="display:none;">
+    <div class="brief-head"><h3 class="title">📋 Coach's Briefing</h3><button class="export-btn" onclick="copyBriefing()">Copy text</button></div>
+    <div id="briefBody"></div>
+  </div>
+</div>
+
+<div class="foot">Data: Cricsheet.org</div>
+<script>
+let rawData = [];
+let currentExportRows = [];
+let chartInstance = null;
+let allVenues = [];
+let baseRows = [], colorMap = null, sortCol = null, sortDir = -1;
+let playerInfo = {}, coverageNote = '';
+// Merge the same stadium listed under different names in the data
+const VENUE_KEY = { 'M.Chinnaswamy Stadium': 'M Chinnaswamy Stadium', 'Punjab Cricket Association Stadium': 'Punjab Cricket Association IS Bindra Stadium', 'Sardar Patel Stadium': 'Narendra Modi Stadium', 'Zayed Cricket Stadium': 'Sheikh Zayed Stadium', 'Feroz Shah Kotla': 'Arun Jaitley Stadium' };
+const VENUE_CITY = { 'Arun Jaitley Stadium': 'Delhi', 'Brabourne Stadium': 'Mumbai', 'Dr DY Patil Sports Academy': 'Mumbai', 'Eden Gardens': 'Kolkata', 'M Chinnaswamy Stadium': 'Bengaluru', 'MA Chidambaram Stadium': 'Chennai', 'Maharashtra Cricket Association Stadium': 'Pune', 'Punjab Cricket Association IS Bindra Stadium': 'Mohali', 'Rajiv Gandhi International Stadium': 'Hyderabad', 'Sawai Mansingh Stadium': 'Jaipur', 'Wankhede Stadium': 'Mumbai', 'Narendra Modi Stadium': 'Ahmedabad', 'Himachal Pradesh Cricket Association Stadium': 'Dharamsala', 'Dr. Y.S. Rajasekhara Reddy ACA-VDCA Cricket Stadium': 'Visakhapatnam', 'Shaheed Veer Narayan Singh International Stadium': 'Raipur', 'Sheikh Zayed Stadium': 'Abu Dhabi', 'Maharaja Yadavindra Singh International Cricket Stadium': 'Mullanpur' };
+// Confidence badge by number of balls (low under 100, high 300+). Match-ups use smaller cut-offs.
+const confBadge = (n, t) => { t = t || [100, 300]; return n >= t[1] ? '🟢 High' : n >= t[0] ? '🟡 Medium' : '🔴 Low'; };
+function parsePrice(v) {
+  if (v === undefined || v === null || String(v).trim() === '') return 0;
+  const t = String(v).toLowerCase().replace(/[₹,\s]/g, '');
+  const n = parseFloat(t);
+  if (isNaN(n) || n <= 0) return 0;
+  return /lakh|lac|^[\d.]+l$/.test(t) ? n / 100 : n;
+}
+const venueCache = {};
+function normVenue(v) {
+  if (!v) return v;
+  if (venueCache[v]) return venueCache[v];
+  let key = String(v).split(',')[0].trim();
+  key = VENUE_KEY[key] || key;
+  return (venueCache[v] = VENUE_CITY[key] ? key + ', ' + VENUE_CITY[key] : v);
+}
+// Merge renamed franchises so the Team filter shows one entry per team
+const normTeam = t => {
+  const m = { 'Royal Challengers Bangalore': 'Royal Challengers Bengaluru', 'Delhi Daredevils': 'Delhi Capitals', 'Kings XI Punjab': 'Punjab Kings', 'Rising Pune Supergiants': 'Rising Pune Supergiant' };
+  return m[t] || t;
+};
+
+const NOT_BOWLER_WICKETS = ['run out', 'retired hurt', 'retired out', 'obstructing the field'];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const median = arr => {
+  if (!arr.length) return 0;
+  const s = [...arr].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+
+$('csvFile').addEventListener('change', function (e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  $('status').innerText = 'Loading database... large files can take 10 to 20 seconds.';
+  Papa.parse(file, {
+    header: true,
+    dynamicTyping: true,
+    skipEmptyLines: true,
+    complete: function (results) {
+      rawData = results.data;
+      rawData.forEach(r => { r.venue = normVenue(r.venue); r.batting_team = normTeam(r.batting_team); r.bowling_team = normTeam(r.bowling_team); });
+      allVenues = [...new Set(rawData.map(r => r.venue).filter(Boolean))].sort();
+      const vSelect = $('venueFilter');
+      vSelect.innerHTML = '';
+      const all = document.createElement('option');
+      all.value = 'ALL';
+      all.textContent = 'All Venues';
+      vSelect.appendChild(all);
+      allVenues.forEach(v => {
+        const o = document.createElement('option');
+        o.value = v;
+        o.textContent = v;
+        vSelect.appendChild(o);
+      });
+      const teams = [...new Set(rawData.map(r => normTeam(r.batting_team)).filter(Boolean))].sort();
+      const tSel = $('teamFilter');
+      tSel.innerHTML = '';
+      const allT = document.createElement('option');
+      allT.value = 'ALL'; allT.textContent = 'All Teams';
+      tSel.appendChild(allT);
+      teams.forEach(t => { const o = document.createElement('option'); o.value = t; o.textContent = t; tSel.appendChild(o); });
+      $('status').innerText = '✅ APEX Engine ready: ' + rawData.length.toLocaleString() + ' deliveries loaded.';
+      runAnalysis();
+    },
+    error: function (err) {
+      $('status').innerText = 'Could not read file: ' + err.message;
+    }
+  });
+});
+
+function applyPreset(type) {
+  if (!rawData.length) return alert('Load all_matches.csv first!');
+  const set = (id, v) => { $(id).value = v; };
+  // Reset shared fields so presets never inherit leftovers
+  set('inningsFilter', 'ALL'); set('venueFilter', 'ALL'); set('year', '2023');
+  set('minBalls', 40); set('maxBalls', 150); set('batName', ''); set('bowlName', ''); set('nameA', ''); set('nameB', ''); set('kind', 'batter');
+  set('teamFilter', 'ALL'); set('handFilter', 'ANY'); set('typeFilter', 'ANY');
+  sortCol = null; set('searchBox', ''); set('fCol', ''); set('fVal', '');
+
+  if (type === 'gems') {
+    set('mode', 'batting'); set('phase', 'death');
+  } else if (type === 'chokers') {
+    set('mode', 'batting'); set('inningsFilter', '2'); set('phase', 'death');
+    set('minBalls', 50); set('maxBalls', 9999);
+  } else if (type === 'lucknow') {
+    set('mode', 'bowling'); set('phase', 'mid'); set('minBalls', 30);
+    const lko = allVenues.find(v => /lucknow|ekana/i.test(v));
+    if (lko) set('venueFilter', lko);
+    else $('status').innerText = '⚠ No Lucknow/Ekana venue found in this file. Showing all venues.';
+  } else if (type === 'deathbowl') {
+    set('mode', 'bowling'); set('phase', 'death'); set('minBalls', 100);
+  } else if (type === 'duel') {
+    set('mode', 'compare'); set('phase', 'all'); set('nameA', 'V Kohli'); set('nameB', 'RG Sharma');
+  } else if (type === 'outs') {
+    set('mode', 'dismissals'); set('phase', 'all'); set('year', '2008'); set('nameA', 'V Kohli');
+  } else if (type === 'venues') {
+    set('mode', 'venue');
+  } else if (type === 'kohli') {
+    set('mode', 'matchup'); set('phase', 'all'); set('year', '2008');
+    set('batName', 'V Kohli'); set('bowlName', 'JJ Bumrah');
+  }
+  toggleInputs();
+  runAnalysis();
+}
+
+function toggleInputs() {
+  const m = $('mode').value;
+  const show = (id, on) => { $(id).style.display = on ? 'block' : 'none'; };
+  const one = ['compare', 'trend', 'dismissals'].includes(m);
+  show('minBox', m === 'batting' || m === 'bowling');
+  show('maxBox', m === 'batting');
+  show('batBox', m === 'matchup');
+  show('bowlBox', m === 'matchup');
+  show('aBox', one);
+  show('bBox', m === 'compare');
+  show('kindBox', one);
+  $('aLabel').innerText = (m === 'compare') ? 'Player A' : 'Player';
+}
+toggleInputs();
+
+function inPhase(ball, phase) {
+  if (phase === 'all') return true;
+  if (typeof ball !== 'number') return false;
+  if (phase === 'pp') return ball < 6.0;
+  if (phase === 'mid') return ball >= 6.0 && ball < 15.0;
+  if (phase === 'death') return ball >= 15.0;
+  return true;
+}
+
+function renderChart(labels, values, labelTitle) {
+  const ctx = $('scoutChart').getContext('2d');
+  if (chartInstance) chartInstance.destroy();
+  chartInstance = new Chart(ctx, {
+    type: 'bar',
+    data: { labels: labels, datasets: [{ label: labelTitle, data: values, backgroundColor: '#7c3aed', borderRadius: 6 }] },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#374151' } } },
+      scales: {
+        x: { ticks: { color: '#6b7280' }, grid: { color: '#f3f0ff' } },
+        y: { ticks: { color: '#6b7280' }, grid: { color: '#e5e7eb' } }
+      }
+    }
+  });
+}
+
+// colorCols: { ColumnName: 1 } means higher is better, -1 means lower is better
+function renderTable(rows, colorCols) {
+  baseRows = rows;
+  colorMap = colorCols;
+  const sel = $('fCol');
+  const prev = sel.value;
+  sel.innerHTML = '<option value="">Filter column...</option>';
+  if (rows.length) {
+    Object.keys(rows[0]).forEach(c => {
+      const o = document.createElement('option');
+      o.value = c; o.textContent = c.replace(/_/g, ' ');
+      sel.appendChild(o);
+    });
+    sel.value = Object.keys(rows[0]).includes(prev) ? prev : '';
+    if (sortCol && !(sortCol in rows[0])) sortCol = null;
+  }
+  drawTable();
+}
+
+const numVal = v => { const n = parseFloat(v); return isNaN(n) ? null : n; };
+function matchCond(v, op, val) {
+  if (op === 'contains') return String(v).toLowerCase().includes(val.toLowerCase());
+  const a = numVal(v), b = numVal(val);
+  if (a !== null && b !== null) {
+    if (op === '>=') return a >= b;
+    if (op === '<=') return a <= b;
+    return a === b;
+  }
+  return op === '=' && String(v).toLowerCase() === val.toLowerCase();
+}
+
+function drawTable() {
+  const table = $('resultTable');
+  table.innerHTML = '';
+  let rows = baseRows.slice();
+  const q = $('searchBox').value.trim().toLowerCase();
+  if (q) rows = rows.filter(r => Object.values(r).some(v => String(v).toLowerCase().includes(q)));
+  const col = $('fCol').value, op = $('fOp').value, val = $('fVal').value.trim();
+  if (col && val !== '') rows = rows.filter(r => matchCond(r[col], op, val));
+  if (sortCol && rows.length) {
+    rows.sort((a, b) => {
+      const x = a[sortCol], y = b[sortCol], nx = numVal(x), ny = numVal(y);
+      if (nx !== null && ny !== null) return (nx - ny) * sortDir;
+      if (nx !== null) return -1;
+      if (ny !== null) return 1;
+      return String(x).localeCompare(String(y)) * sortDir;
+    });
+  }
+  currentExportRows = rows;
+  $('rowCount').textContent = baseRows.length ? 'Showing ' + rows.length + ' of ' + baseRows.length + ' rows. Click a column heading to sort.' : '';
+  if (!rows.length) {
+    const tr = table.insertRow();
+    tr.insertCell().textContent = baseRows.length
+      ? 'No rows match your search or filter.'
+      : 'No results for these filters. Try a lower Min Balls, a wider phase or an earlier year.';
+    return;
+  }
+  const cols = Object.keys(rows[0]);
+  const head = table.insertRow();
+  cols.forEach(c => {
+    const th = document.createElement('th');
+    th.className = 'sortable';
+    th.textContent = c.replace(/_/g, ' ') + (sortCol === c ? (sortDir === 1 ? ' ▲' : ' ▼') : '');
+    th.onclick = () => {
+      if (sortCol === c) sortDir = -sortDir;
+      else { sortCol = c; sortDir = numVal(rows[0][c]) !== null ? -1 : 1; }
+      drawTable();
+    };
+    head.appendChild(th);
+  });
+  rows.forEach(r => {
+    const tr = table.insertRow();
+    cols.forEach(c => {
+      const td = tr.insertCell();
+      td.textContent = r[c];
+      if (c === 'Confidence') td.className = String(r[c]).includes('High') ? 'pos' : String(r[c]).includes('Medium') ? 'gold' : 'neg';
+      if (colorMap && colorMap[c] && typeof r[c] === 'number') td.className = (r[c] * colorMap[c] >= 0) ? 'pos' : 'neg';
+    });
+  });
+}
+
+function clearView() {
+  $('searchBox').value = ''; $('fCol').value = ''; $('fVal').value = '';
+  sortCol = null;
+  drawTable();
+}
+
+function makeExtraFilter(mode) {
+  const team = $('teamFilter').value, hand = $('handFilter').value, type = $('typeFilter').value;
+  const batSide = mode !== 'bowling' && !(['compare', 'trend', 'dismissals'].includes(mode) && $('kind').value === 'bowler');
+  const stats = { seen: 0, known: 0 };
+  const fn = r => {
+    if (team !== 'ALL' && normTeam(batSide ? r.batting_team : r.bowling_team) !== team) return false;
+    if (hand !== 'ANY' || type !== 'ANY') {
+      stats.seen++;
+      const bi = playerInfo[r.striker], wi = playerInfo[r.bowler];
+      if (hand !== 'ANY' && !(bi && bi.hand)) return false;
+      if (type !== 'ANY' && !(wi && wi.type)) return false;
+      stats.known++;
+      if (hand !== 'ANY' && bi.hand !== hand) return false;
+      if (type !== 'ANY' && wi.type !== type) return false;
+    }
+    return true;
+  };
+  fn.stats = stats;
+  return fn;
+}
+
+function extraFilterTxt() {
+  const t = [], team = $('teamFilter').value, h = $('handFilter').value, ty = $('typeFilter').value;
+  if (team !== 'ALL') t.push('team ' + team);
+  if (h !== 'ANY') t.push(h + '-handed batters only');
+  if (ty !== 'ANY') t.push(ty + ' bowlers only');
+  return t.length ? ' Filters: ' + t.join(', ') + '.' : '';
+}
+
+$('playerFile').addEventListener('change', function (e) {
+  const f = e.target.files[0];
+  if (!f) return;
+  Papa.parse(f, {
+    header: true,
+    skipEmptyLines: true,
+    complete: function (res) {
+      playerInfo = {};
+      let n = 0;
+      res.data.forEach(row => {
+        const k = {};
+        Object.keys(row).forEach(c => { k[String(c).trim().toLowerCase()] = row[c]; });
+        const name = String(k.player || k.name || '').trim();
+        if (!name) return;
+        const h = String(k.hand || k.batting_hand || '').trim().toLowerCase();
+        const t = String(k.type || k.bowling_type || '').trim().toLowerCase();
+        const price = parsePrice(k.price || k.price_cr || k.base_price);
+        playerInfo[name] = {
+          price: price,
+          hand: h.startsWith('l') ? 'left' : h.startsWith('r') ? 'right' : '',
+          type: /pace|fast|seam|medium/.test(t) ? 'pace' : /spin|break|orthodox|chinaman/.test(t) ? 'spin' : ''
+        };
+        n++;
+      });
+      $('handFilter').disabled = false;
+      $('typeFilter').disabled = false;
+      const np = Object.values(playerInfo).filter(p => p.price).length;
+      $('playerStatus').textContent = '✅ Player list loaded: ' + n + ' players' + (np ? ', ' + np + ' with prices (batting table now shows VORP per Cr)' : '') + '. Hand and Bowler Type filters are now active.';
+    }
+  });
+});
+
+function runAnalysis() {
+  if (!rawData.length) return alert('Upload all_matches.csv first!');
+  const mode = $('mode').value;
+  const phase = $('phase').value;
+  const inn = $('inningsFilter').value;
+  const venueSel = $('venueFilter').value;
+  const minYear = parseInt($('year').value);
+  const minB = parseInt($('minBalls').value) || 1;
+  const maxB = parseInt($('maxBalls').value) || 99999;
+
+  const xf = makeExtraFilter(mode);
+  const filtered = rawData.filter(r => {
+    if (!r.start_date) return false;
+    if (typeof r.innings === 'number') {
+      if (inn === 'ALL' ? r.innings > 2 : r.innings !== parseInt(inn)) return false;
+    }
+    const yr = parseInt(String(r.start_date).substring(0, 4));
+    const vMatch = (venueSel === 'ALL') || (r.venue === venueSel);
+    return yr >= minYear && inPhase(r.ball, phase) && vMatch && xf(r);
+  });
+
+  coverageNote = (mode !== 'venue' && xf.stats.seen)
+    ? ' Your player list covers ' + Math.round(xf.stats.known * 100 / xf.stats.seen) + '% of the balls in this view. Balls from players missing from the list are left out.'
+    : '';
+  $('outputCard').style.display = 'block';
+  const noteBox = $('noteBox');
+  let rows = [];
+  const ctx = { mode: mode, phase: phase, inn: inn, venue: venueSel, rows: rows };
+  if (['compare', 'dismissals', 'trend', 'venue'].includes(mode)) { runExtra(mode, filtered); return; }
+
+  if (mode === 'batting') {
+    const venueStats = {};
+    filtered.forEach(r => {
+      if (!r.venue) return;
+      if (!venueStats[r.venue]) venueStats[r.venue] = { runs: 0, balls: 0 };
+      venueStats[r.venue].runs += (r.runs_off_bat || 0);
+      if (!r.wides) venueStats[r.venue].balls += 1;
+    });
+
+    const players = {};
+    const getP = n => players[n] || (players[n] = { runs: 0, balls: 0, bounds: 0, outs: 0, expRuns: 0 });
+    filtered.forEach(r => {
+      const b = r.striker;
+      if (!b || !r.venue) return;
+      const p = getP(b);
+      p.runs += (r.runs_off_bat || 0);
+      if (r.runs_off_bat === 4 || r.runs_off_bat === 6) p.bounds += 1;
+      if (!r.wides) {
+        p.balls += 1;
+        const vs = venueStats[r.venue];
+        p.expRuns += vs.balls ? (vs.runs / vs.balls) : 0;
+      }
+      if (r.player_dismissed) getP(r.player_dismissed).outs += 1;
+    });
+
+    // Replacement level = median strike rate of every batter above the Min Balls bar (cap ignored)
+    const pool = Object.values(players).filter(s => s.balls >= minB);
+    const repSR = median(pool.map(s => (s.runs * 100) / s.balls));
+
+    const hasPrice = Object.values(playerInfo).some(p => p.price);
+    ctx.hasPrice = hasPrice;
+    rows = Object.entries(players)
+      .filter(([_, s]) => s.balls >= minB && s.balls <= maxB)
+      .map(([name, s]) => {
+        const sr = (s.runs * 100) / s.balls;
+        const trueSr = sr - (s.expRuns * 100) / s.balls;
+        const vorp = ((sr - repSR) * s.balls) / 100;
+        const row = {
+          Batter: name, Runs: s.runs, Balls: s.balls, Confidence: confBadge(s.balls), Outs: s.outs,
+          Average: s.outs ? (s.runs / s.outs).toFixed(1) : s.runs + '*',
+          Basic_SR: Number(sr.toFixed(1)),
+          True_SR: Number(trueSr.toFixed(1)),
+          VORP: Number(vorp.toFixed(1)),
+          Boundary_Pct: Number(((s.bounds * 100) / s.balls).toFixed(1))
+        };
+        if (hasPrice) {
+          const pr = (playerInfo[name] || {}).price || 0;
+          row.Price_Cr = pr ? Number(pr.toFixed(2)) : '-';
+          row.VORP_per_Cr = pr ? Number((vorp / pr).toFixed(1)) : '-';
+        }
+        return row;
+      })
+      .sort((a, b) => b.True_SR - a.True_SR);
+
+    ctx.repSR = repSR;
+    $('tableTitle').innerText = 'Batter Strategy and Auction VORP';
+    noteBox.innerText = 'True SR = strike rate minus what an average batter scores on the same balls at the same venues. VORP = runs scored above a replacement batter (median strike rate ' + repSR.toFixed(1) + ' in this pool) over the balls faced. Positive is good.';
+    if (hasPrice) noteBox.innerText += ' VORP per Cr = runs above replacement divided by the price in crore (priced players only). Compare it only within the same phase, era and filters.';
+    renderTable(rows, { True_SR: 1, VORP: 1, VORP_per_Cr: 1 });
+    const top = rows.slice(0, 15);
+    renderChart(top.map(r => r.Batter), top.map(r => r.True_SR), 'True SR (top 15)');
+
+  } else if (mode === 'bowling') {
+    const bowlers = {};
+    let poolRuns = 0, poolBalls = 0;
+    filtered.forEach(r => {
+      const b = r.bowler;
+      if (!b) return;
+      if (!bowlers[b]) bowlers[b] = { legal: 0, runs: 0, dots: 0, bounds: 0, wkts: 0 };
+      const s = bowlers[b];
+      const wide = r.wides || 0, nb = r.noballs || 0, bat = r.runs_off_bat || 0;
+      const conceded = bat + wide + nb;
+      if (!wide && !nb) { s.legal += 1; poolBalls += 1; }
+      s.runs += conceded;
+      poolRuns += conceded;
+      if (conceded === 0) s.dots += 1;
+      if (bat === 4 || bat === 6) s.bounds += 1;
+      if (r.player_dismissed && r.wicket_type && !NOT_BOWLER_WICKETS.includes(String(r.wicket_type).toLowerCase())) s.wkts += 1;
+    });
+    const poolEcon = poolBalls ? (poolRuns * 6) / poolBalls : 0;
+
+    rows = Object.entries(bowlers)
+      .filter(([_, s]) => s.legal >= minB)
+      .map(([name, s]) => {
+        const econ = (s.runs * 6) / s.legal;
+        return {
+          Bowler: name, Balls: s.legal, Confidence: confBadge(s.legal), Runs: s.runs, Wickets: s.wkts,
+          Economy: Number(econ.toFixed(2)),
+          Econ_vs_Avg: Number((econ - poolEcon).toFixed(2)),
+          Average: s.wkts ? (s.runs / s.wkts).toFixed(1) : '-',
+          Dot_Pct: Number(((s.dots * 100) / s.legal).toFixed(1)),
+          Balls_Per_Boundary: s.bounds ? Number((s.legal / s.bounds).toFixed(1)) : '-'
+        };
+      })
+      .sort((a, b) => b.Dot_Pct - a.Dot_Pct);
+
+    ctx.poolEcon = poolEcon;
+    $('tableTitle').innerText = 'Bowler Pressure and Control';
+    noteBox.innerText = 'Dot % counts balls with no runs off the bat and no wides or no-balls. Econ vs Avg compares each bowler to the pool economy (' + poolEcon.toFixed(2) + '); negative is better. Wickets exclude run outs and retirements.';
+    renderTable(rows, { Econ_vs_Avg: -1 });
+    const top = rows.slice(0, 15);
+    renderChart(top.map(r => r.Bowler), top.map(r => r.Dot_Pct), 'Dot % (top 15)');
+
+  } else {
+    const bq = $('batName').value.trim().toLowerCase();
+    const wq = $('bowlName').value.trim().toLowerCase();
+    $('tableTitle').innerText = 'Head-to-Head Match-Up';
+    if (!bq && !wq) {
+      currentExportRows = [];
+      renderTable([], null);
+      noteBox.innerText = 'Enter a batter name, a bowler name, or both.';
+      if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+      $('briefCard').style.display = 'none';
+      return;
+    }
+    const pairs = {};
+    filtered.forEach(r => {
+      if (!r.striker || !r.bowler) return;
+      if (bq && !String(r.striker).toLowerCase().includes(bq)) return;
+      if (wq && !String(r.bowler).toLowerCase().includes(wq)) return;
+      const key = r.striker + ' | ' + r.bowler;
+      if (!pairs[key]) pairs[key] = { bat: r.striker, bowl: r.bowler, runs: 0, balls: 0, dots: 0, bounds: 0, outs: 0 };
+      const s = pairs[key];
+      const bat = r.runs_off_bat || 0;
+      if (!r.wides) { s.balls += 1; if (bat === 0) s.dots += 1; }
+      s.runs += bat;
+      if (bat === 4 || bat === 6) s.bounds += 1;
+      if (r.player_dismissed === r.striker && r.wicket_type && !NOT_BOWLER_WICKETS.includes(String(r.wicket_type).toLowerCase())) s.outs += 1;
+    });
+
+    rows = Object.values(pairs)
+      .filter(s => s.balls > 0)
+      .sort((a, b) => b.balls - a.balls)
+      .slice(0, 100)
+      .map(s => ({
+        Batter: s.bat, Bowler: s.bowl, Balls: s.balls, Confidence: confBadge(s.balls, [20, 60]), Runs: s.runs, Outs: s.outs,
+        SR: Number(((s.runs * 100) / s.balls).toFixed(1)),
+        Dot_Pct: Number(((s.dots * 100) / s.balls).toFixed(1)),
+        Boundaries: s.bounds
+      }));
+
+    noteBox.innerText = 'Names match on partial text, so "Kohli" finds V Kohli. Shows up to 100 pairings, most balls first. Outs count bowler-credited dismissals only.';
+    renderTable(rows, null);
+    const top = rows.slice(0, 15);
+    renderChart(top.map(r => r.Batter + ' v ' + r.Bowler), top.map(r => r.SR), 'Strike rate (top 15 by balls)');
+  }
+
+  ctx.rows = rows;
+  noteBox.textContent += coverageNote;
+  buildBriefing(ctx);
+}
+
+const r1 = x => Number(x.toFixed(1));
+const label = s => String(s).replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+
+function renderChartMulti(labels, series) {
+  const ctx = $('scoutChart').getContext('2d');
+  if (chartInstance) chartInstance.destroy();
+  const colors = ['#7c3aed', '#c4b5fd'];
+  chartInstance = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: labels,
+      datasets: series.map((s, i) => ({ label: s.label, data: s.data, backgroundColor: colors[i % 2], borderRadius: 6 }))
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#374151' } } },
+      scales: {
+        x: { ticks: { color: '#6b7280' }, grid: { color: '#f3f0ff' } },
+        y: { ticks: { color: '#6b7280' }, grid: { color: '#e5e7eb' } }
+      }
+    }
+  });
+}
+
+function filterText() {
+  const phaseTxt = { all: 'all overs', pp: 'the powerplay', mid: 'the middle overs', death: 'the death overs' }[$('phase').value];
+  const inn = $('inningsFilter').value;
+  const innTxt = inn === '1' ? ' while setting a target' : inn === '2' ? ' while chasing' : '';
+  return '<div class="note" style="margin:0 0 6px 0;">Based on ' + phaseTxt + innTxt + ', from ' + $('year').value + ' onwards.' + esc(extraFilterTxt()) + '</div>';
+}
+
+function showOutput(o) {
+  $('tableTitle').innerText = o.title;
+  $('noteBox').innerText = (o.note || '') + coverageNote;
+  renderTable(o.rows, o.colors || null);
+  if (o.chart) renderChartMulti(o.chart.labels, o.chart.series);
+  else if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+  if (o.brief) { $('briefCard').style.display = 'block'; $('briefBody').innerHTML = o.brief; }
+  else $('briefCard').style.display = 'none';
+}
+function showMsg(title, msg) { showOutput({ title: title, note: msg, rows: [] }); }
+
+function pickName(kind, q, rows) {
+  q = (q || '').trim().toLowerCase();
+  if (!q) return null;
+  const field = kind === 'bowler' ? 'bowler' : 'striker';
+  const counts = {};
+  rows.forEach(r => {
+    const n = r[field];
+    if (n && String(n).toLowerCase().includes(q)) counts[n] = (counts[n] || 0) + 1;
+  });
+  const names = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
+  if (!names.length) return null;
+  const exact = names.find(n => n.toLowerCase() === q);
+  const name = exact || names[0];
+  return { name: name, others: names.filter(n => n !== name).slice(0, 3) };
+}
+
+function batStats(rows, name) {
+  const s = { balls: 0, runs: 0, outs: 0, dots: 0, bounds: 0 };
+  rows.forEach(r => {
+    if (r.striker === name) {
+      const bat = r.runs_off_bat || 0;
+      s.runs += bat;
+      if (!r.wides) { s.balls++; if (bat === 0) s.dots++; }
+      if (bat === 4 || bat === 6) s.bounds++;
+    }
+    if (r.player_dismissed === name) s.outs++;
+  });
+  return s;
+}
+function bowlStats(rows, name) {
+  const s = { legal: 0, runs: 0, dots: 0, bounds: 0, wkts: 0 };
+  rows.forEach(r => {
+    if (r.bowler !== name) return;
+    const wide = r.wides || 0, nb = r.noballs || 0, bat = r.runs_off_bat || 0;
+    const conceded = bat + wide + nb;
+    if (!wide && !nb) s.legal++;
+    s.runs += conceded;
+    if (conceded === 0) s.dots++;
+    if (bat === 4 || bat === 6) s.bounds++;
+    if (r.player_dismissed && r.wicket_type && !NOT_BOWLER_WICKETS.includes(String(r.wicket_type).toLowerCase())) s.wkts++;
+  });
+  return s;
+}
+const batFmt = s => ({
+  Balls: s.balls, Runs: s.runs, Outs: s.outs,
+  Strike_Rate: s.balls ? r1(s.runs * 100 / s.balls) : 0,
+  Average: s.outs ? r1(s.runs / s.outs) : null,
+  Boundary_Pct: s.balls ? r1(s.bounds * 100 / s.balls) : 0,
+  Dot_Pct: s.balls ? r1(s.dots * 100 / s.balls) : 0
+});
+const bowlFmt = s => ({
+  Balls: s.legal, Runs: s.runs, Wickets: s.wkts,
+  Economy: s.legal ? r1(s.runs * 6 / s.legal) : 0,
+  Average: s.wkts ? r1(s.runs / s.wkts) : null,
+  Dot_Pct: s.legal ? r1(s.dots * 100 / s.legal) : 0,
+  Balls_Per_Boundary: s.bounds ? r1(s.legal / s.bounds) : null
+});
+
+function runExtra(mode, filtered) {
+  if (mode === 'venue') return runVenues();
+  const kind = $('kind').value;
+  const title = { compare: 'Compare Two Players', dismissals: kind === 'bowler' ? 'How He Takes Wickets' : 'How He Gets Out', trend: 'Season-by-Season Trend' }[mode];
+  if (mode === 'compare') return runCompare(filtered, kind, title);
+  const p = pickName(kind, $('nameA').value, filtered);
+  if (!p) return showMsg(title, 'Could not find a ' + kind + ' with that name and these filters. Try the surname only, or widen the phase and era.');
+  if (mode === 'dismissals') return runDismissals(filtered, kind, p, title);
+  return runTrend(filtered, kind, p, title);
+}
+
+function runCompare(filtered, kind, title) {
+  const a = pickName(kind, $('nameA').value, filtered);
+  const b = pickName(kind, $('nameB').value, filtered);
+  if (!a || !b) return showMsg(title, 'Could not find both players with these filters. Enter two names, try surnames only, or widen the phase and era.');
+  if (a.name === b.name) return showMsg(title, 'Both names matched the same player. Enter two different players.');
+  let A, B, defs, chartKeys, sample, keyTxt;
+  if (kind === 'batter') {
+    A = batFmt(batStats(filtered, a.name)); B = batFmt(batStats(filtered, b.name));
+    defs = [['Balls', 0], ['Runs', 0], ['Outs', 0], ['Strike_Rate', 1], ['Average', 1], ['Boundary_Pct', 1], ['Dot_Pct', -1]];
+    chartKeys = ['Strike_Rate', 'Boundary_Pct', 'Dot_Pct'];
+    keyTxt = esc(a.name) + ' strikes at ' + A.Strike_Rate + ' against ' + B.Strike_Rate + ' for ' + esc(b.name) + '.';
+  } else {
+    A = bowlFmt(bowlStats(filtered, a.name)); B = bowlFmt(bowlStats(filtered, b.name));
+    defs = [['Balls', 0], ['Runs', 0], ['Wickets', 1], ['Economy', -1], ['Average', -1], ['Dot_Pct', 1], ['Balls_Per_Boundary', 1]];
+    chartKeys = ['Dot_Pct', 'Economy', 'Balls_Per_Boundary'];
+    keyTxt = esc(a.name) + ' concedes ' + A.Economy + ' an over against ' + B.Economy + ' for ' + esc(b.name) + '.';
+  }
+  sample = Math.min(A.Balls, B.Balls);
+  let aw = 0, bw = 0, total = 0;
+  const rows = defs.map(d => {
+    const va = A[d[0]], vb = B[d[0]];
+    let edge = '';
+    if (d[1] !== 0 && va !== null && vb !== null) {
+      total++;
+      if (va === vb) edge = 'Even';
+      else {
+        const aBetter = d[1] > 0 ? va > vb : va < vb;
+        edge = aBetter ? a.name : b.name;
+        if (aBetter) aw++; else bw++;
+      }
+    }
+    const row = { Measure: label(d[0]) };
+    row[a.name] = va === null ? '-' : va;
+    row[b.name] = vb === null ? '-' : vb;
+    row.Better = edge;
+    return row;
+  });
+  const leader = aw > bw ? a.name : bw > aw ? b.name : null;
+  const verdict = leader
+    ? '<span class="pos">' + esc(leader) + '</span> leads on ' + Math.max(aw, bw) + ' of ' + total + ' measures.'
+    : '<b>Even contest.</b> Each player leads on ' + aw + ' of ' + total + ' measures.';
+  const warn = sample < 40 ? '<span class="gold">One player has only ' + sample + ' balls. Treat this as a rough guide.</span>' : 'Both players have enough balls for a fair comparison.';
+  showOutput({
+    title: title + ': ' + a.name + ' vs ' + b.name,
+    note: 'Better = the player ahead on that measure. Lower is better for dot % (batters), economy and average (bowlers).' + (a.others.length ? ' Other names also matched "' + $('nameA').value + '": ' + a.others.join(', ') + '.' : ''),
+    rows: rows,
+    chart: { labels: chartKeys.map(label), series: [{ label: a.name, data: chartKeys.map(k => A[k] === null ? 0 : A[k]) }, { label: b.name, data: chartKeys.map(k => B[k] === null ? 0 : B[k]) }] },
+    brief: filterText() + '<b>1. VERDICT:</b> ' + verdict + '<br><b>2. KEY NUMBERS:</b> ' + keyTxt + '<br><b>3. SAMPLE CHECK:</b> ' + warn
+  });
+}
+
+function runDismissals(filtered, kind, p, title) {
+  const counts = {};
+  let total = 0;
+  filtered.forEach(r => {
+    if (!r.player_dismissed || !r.wicket_type) return;
+    const wt = String(r.wicket_type).toLowerCase();
+    if (kind === 'batter') { if (r.player_dismissed !== p.name) return; }
+    else if (r.bowler !== p.name || NOT_BOWLER_WICKETS.includes(wt)) return;
+    counts[wt] = (counts[wt] || 0) + 1;
+    total++;
+  });
+  if (!total) return showMsg(title, 'No dismissals found for ' + p.name + ' with these filters. Widen the phase and era.');
+  const types = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
+  const rows = types.map(t => ({ Dismissal: label(t), Count: counts[t], Share_Pct: r1(counts[t] * 100 / total) }));
+  const top = rows[0];
+  let extra = '';
+  if (kind === 'batter') {
+    const st = batStats(filtered, p.name);
+    if (st.outs) extra = ' He faces about ' + Math.round(st.balls / st.outs) + ' balls per dismissal.';
+  }
+  const warn = total < 8 ? '<span class="gold">Only ' + total + ' dismissals, so the pattern may not hold.</span>' : total + ' dismissals give a usable pattern.';
+  const line = kind === 'batter'
+    ? esc(p.name) + ' is out <b>' + esc(top.Dismissal.toLowerCase()) + '</b> most often (' + top.Share_Pct + '% of ' + total + ' dismissals).'
+    : esc(p.name) + ' takes most wickets <b>' + esc(top.Dismissal.toLowerCase()) + '</b> (' + top.Share_Pct + '% of ' + total + ' wickets).';
+  showOutput({
+    title: title + ': ' + p.name,
+    note: 'Counts every dismissal type in the filtered balls.' + (p.others.length ? ' Other names also matched: ' + p.others.join(', ') + '.' : ''),
+    rows: rows,
+    chart: { labels: rows.map(r => r.Dismissal), series: [{ label: 'Dismissals', data: rows.map(r => r.Count) }] },
+    brief: filterText() + '<b>1. MAIN PATTERN:</b> ' + line + extra + '<br><b>2. WHY IT MATTERS:</b> ' + (kind === 'batter' ? 'This is the dismissal a bowling plan should aim for.' : 'This is the way batters most often get beaten by him.') + '<br><b>3. SAMPLE CHECK:</b> ' + warn
+  });
+}
+
+function runTrend(filtered, kind, p, title) {
+  const byYear = {};
+  filtered.forEach(r => {
+    const hit = kind === 'batter' ? (r.striker === p.name || r.player_dismissed === p.name) : r.bowler === p.name;
+    if (!hit || !r.start_date) return;
+    const yr = String(r.start_date).substring(0, 4);
+    (byYear[yr] = byYear[yr] || []).push(r);
+  });
+  const rows = Object.keys(byYear).sort().map(yr => {
+    if (kind === 'batter') {
+      const f = batFmt(batStats(byYear[yr], p.name));
+      return { Season: yr, Balls: f.Balls, Runs: f.Runs, Outs: f.Outs, Strike_Rate: f.Strike_Rate, Average: f.Average === null ? '-' : f.Average, Boundary_Pct: f.Boundary_Pct };
+    }
+    const f = bowlFmt(bowlStats(byYear[yr], p.name));
+    return { Season: yr, Balls: f.Balls, Runs: f.Runs, Wickets: f.Wickets, Economy: f.Economy, Dot_Pct: f.Dot_Pct, Average: f.Average === null ? '-' : f.Average };
+  }).filter(r => r.Balls >= 12);
+  if (!rows.length) return showMsg(title, 'Not enough balls per season for ' + p.name + '. Set Era to All Time and Phase to All Overs.');
+  const key = kind === 'batter' ? 'Strike_Rate' : 'Economy';
+  const good = kind === 'batter' ? 1 : -1;
+  const first = rows[0], last = rows[rows.length - 1];
+  const diff = r1(last[key] - first[key]);
+  let dir;
+  if (rows.length < 2) dir = 'Only one season in this filter. Set Era to All Time to see a trend.';
+  else {
+    const better = diff * good > 0;
+    const unit = kind === 'batter' ? 'strike rate' : 'economy';
+    dir = unit + ' moved from ' + first[key] + ' (' + first.Season + ') to ' + last[key] + ' (' + last.Season + '), <span class="' + (diff === 0 ? 'gold' : better ? 'pos' : 'neg') + '">' + (diff === 0 ? 'no change' : (better ? 'an improvement of ' : 'a decline of ') + Math.abs(diff)) + '</span>.';
+  }
+  const best = [...rows].sort((a, b) => (b[key] - a[key]) * good)[0];
+  const thin = rows.filter(r => r.Balls < 30).length;
+  showOutput({
+    title: title + ': ' + p.name,
+    note: 'Seasons are calendar years. Seasons with fewer than 12 balls are hidden.' + (p.others.length ? ' Other names also matched: ' + p.others.join(', ') + '.' : ''),
+    rows: rows,
+    colors: null,
+    chart: { labels: rows.map(r => r.Season), series: [{ label: label(key), data: rows.map(r => r[key]) }] },
+    brief: filterText() + '<b>1. DIRECTION:</b> ' + esc(p.name) + ' ' + dir + '<br><b>2. BEST SEASON:</b> ' + best.Season + ' (' + label(key).toLowerCase() + ' ' + best[key] + ' over ' + best.Balls + ' balls).<br><b>3. SAMPLE CHECK:</b> ' + (thin ? '<span class="gold">' + thin + ' season(s) have under 30 balls, so read those with care.</span>' : 'Every season shown has at least 30 balls.')
+  });
+}
+
+function runVenues() {
+  const minYear = parseInt($('year').value);
+  const v = {};
+  rawData.forEach(r => {
+    if (!r.venue || !r.start_date || typeof r.innings !== 'number' || r.innings > 2) return;
+    if (parseInt(String(r.start_date).substring(0, 4)) < minYear) return;
+    const o = v[r.venue] = v[r.venue] || { m: new Set(), i1m: new Set(), i1runs: 0, ph: { pp: [0, 0], mid: [0, 0], death: [0, 0] } };
+    const tot = (r.runs_off_bat || 0) + (r.wides || 0) + (r.noballs || 0) + (r.byes || 0) + (r.legbyes || 0) + (r.penalty || 0);
+    o.m.add(r.match_id);
+    if (r.innings === 1) { o.i1m.add(r.match_id); o.i1runs += tot; }
+    if (typeof r.ball !== 'number') return;
+    const ph = r.ball < 6 ? 'pp' : r.ball < 15 ? 'mid' : 'death';
+    o.ph[ph][0] += tot;
+    if (!r.wides && !r.noballs) o.ph[ph][1]++;
+  });
+  const rate = a => a[1] ? r1(a[0] * 6 / a[1]) : 0;
+  const rows = Object.entries(v).filter(([_, o]) => o.m.size >= 5 && o.i1m.size)
+    .map(([name, o]) => ({
+      Venue: name, Matches: o.m.size, Avg_1st_Inn_Score: Math.round(o.i1runs / o.i1m.size),
+      Powerplay_RPO: rate(o.ph.pp), Middle_RPO: rate(o.ph.mid), Death_RPO: rate(o.ph.death)
+    })).sort((a, b) => b.Avg_1st_Inn_Score - a.Avg_1st_Inn_Score);
+  if (!rows.length) return showMsg('Venue Guide', 'No venue has 5 or more matches in this era. Set Era to All Time.');
+  const hi = rows[0], lo = rows[rows.length - 1];
+  const fast = [...rows].sort((a, b) => b.Death_RPO - a.Death_RPO)[0];
+  const top = rows.slice(0, 15);
+  showOutput({
+    title: 'Venue Guide',
+    note: 'RPO = runs per over. Uses both innings and all overs in the chosen era (phase and innings filters are ignored). Venues with fewer than 5 matches are hidden.',
+    rows: rows,
+    chart: { labels: top.map(r => r.Venue), series: [{ label: 'Average 1st innings score (top 15)', data: top.map(r => r.Avg_1st_Inn_Score) }] },
+    brief: '<b>1. HIGHEST SCORING:</b> <span class="pos">' + esc(hi.Venue) + '</span> averages ' + hi.Avg_1st_Inn_Score + ' in the first innings.<br><b>2. LOWEST SCORING:</b> <span class="neg">' + esc(lo.Venue) + '</span> averages ' + lo.Avg_1st_Inn_Score + '.<br><b>3. FASTEST DEATH OVERS:</b> ' + esc(fast.Venue) + ' at ' + fast.Death_RPO + ' runs per over.'
+  });
+}
+
+function wrapText(g, text, x, y, maxW, lh, maxLines) {
+  const words = String(text).split(' ');
+  let line = '', n = 0;
+  for (let i = 0; i < words.length; i++) {
+    const t = line + words[i] + ' ';
+    if (g.measureText(t).width > maxW && line) {
+      g.fillText(line.trim(), x, y); y += lh; line = words[i] + ' ';
+      if (++n >= maxLines) return;
+    } else line = t;
+  }
+  if (line && n < maxLines) g.fillText(line.trim(), x, y);
+}
+
+function saveImage() {
+  if (!currentExportRows.length) return alert('Run an analysis first.');
+  const W = 1080, H = 1350, F = 'Segoe UI, Arial, sans-serif';
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#7c3aed'; g.fillRect(0, 0, W, 170);
+  g.fillStyle = '#ffffff'; g.font = 'bold 44px ' + F;
+  g.fillText($('tableTitle').innerText, 50, 82, W - 100);
+  g.fillStyle = '#ede9fe'; g.font = '26px ' + F;
+  g.fillText('Cricket Scout APEX', 50, 130);
+  let y = 230;
+  if ($('briefCard').style.display !== 'none') {
+    const lines = ($('briefBody').innerText || $('briefBody').textContent).split('\n').map(t => t.trim()).filter(Boolean);
+    const headline = lines[1] || lines[0] || '';
+    g.fillStyle = '#1f2937'; g.font = 'bold 32px ' + F;
+    wrapText(g, headline, 50, y, W - 100, 42, 3);
+  }
+  y = 370;
+  if (chartInstance) {
+    const cv = chartInstance.canvas;
+    const h = Math.min(380, (W - 100) * cv.height / cv.width);
+    g.drawImage(cv, 50, y, W - 100, h);
+    y += h + 30;
+  }
+  const cols = Object.keys(currentExportRows[0]).slice(0, 5);
+  const cw = (W - 100) / cols.length;
+  g.fillStyle = '#f5f0ff'; g.fillRect(50, y, W - 100, 50);
+  g.fillStyle = '#6d28d9'; g.font = 'bold 22px ' + F;
+  cols.forEach((k, i) => g.fillText(label(k), 60 + i * cw, y + 33, cw - 14));
+  y += 50;
+  g.font = '22px ' + F;
+  for (let i = 0; i < currentExportRows.length && y + 48 < 1290; i++) {
+    if (i % 2) { g.fillStyle = '#faf8ff'; g.fillRect(50, y, W - 100, 48); }
+    g.fillStyle = '#1f2937';
+    cols.forEach((k, j) => g.fillText(String(currentExportRows[i][k]), 60 + j * cw, y + 32, cw - 14));
+    y += 48;
+  }
+  g.fillStyle = '#6b7280'; g.font = '22px ' + F;
+  g.fillText('Data: Cricsheet.org', 50, 1322);
+  c.toBlob(blob => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'cricket_scout_card.png';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(a.href);
+  });
+}
+
+function buildBriefing(ctx) {
+  const card = $('briefCard');
+  const out = $('briefBody');
+  const rows = ctx.rows;
+  if (!rows.length) { card.style.display = 'none'; return; }
+  card.style.display = 'block';
+
+  const phaseTxt = { all: 'all overs', pp: 'the powerplay', mid: 'the middle overs', death: 'the death overs' }[ctx.phase];
+  const innTxt = ctx.inn === '1' ? ' while setting a target' : ctx.inn === '2' ? ' while chasing' : '';
+  const head = '<div class="note" style="margin:0 0 6px 0;">Based on ' + phaseTxt + innTxt + '.' + esc(extraFilterTxt()) + '</div>';
+
+  if (ctx.mode === 'batting') {
+    const byVorp = [...rows].sort((a, b) => b.VORP - a.VORP);
+    const top = byVorp[0];
+    const shortlist = byVorp.slice(0, 3).map(r => '<b>' + esc(r.Batter) + '</b> ' + r.Confidence).join(', ');
+    const worst = rows[rows.length - 1];
+    const small = top.Confidence.includes('High') ? ' ' + top.Confidence + ' confidence.' : ' <span class="gold">' + top.Confidence + ' confidence: only ' + top.Balls + ' balls, verify before bidding.</span>';
+    let value = '';
+    if (ctx.hasPrice) {
+      const vr = rows.filter(r => typeof r.VORP_per_Cr === 'number' && r.VORP > 0 && r.Balls >= 100).sort((a, b) => b.VORP_per_Cr - a.VORP_per_Cr)[0];
+      value = '<br><b>4. BEST VALUE:</b> ' + (vr ? '<span class="pos">' + esc(vr.Batter) + '</span> gives ' + vr.VORP_per_Cr + ' runs above replacement per crore (price ' + vr.Price_Cr + ' Cr, ' + vr.Confidence + ').' : 'No priced player with 100+ balls and positive VORP in this view.');
+    }
+    const caution = (rows.length > 1 && worst.True_SR < 0)
+      ? '<span class="neg">' + esc(worst.Batter) + '</span> scores ' + Math.abs(worst.True_SR) + ' SR points below the venue baseline. Avoid paying a premium.'
+      : 'Nobody in this pool falls below the venue baseline.';
+    out.innerHTML = head +
+      '<b>1. TOP TARGET:</b> <span class="pos">' + esc(top.Batter) + '</span> adds ' + top.VORP + ' runs above replacement (' + top.Basic_SR + ' SR, True SR ' + top.True_SR + ').' + small + '<br>' +
+      '<b>2. CAUTION:</b> ' + caution + '<br>' +
+      '<b>3. AUCTION SHORTLIST:</b> ' + shortlist + ' ranked by runs above replacement.' + value;
+
+  } else if (ctx.mode === 'bowling') {
+    const top = rows[0];
+    const second = rows[1];
+    const wk = [...rows].sort((a, b) => b.Wickets - a.Wickets)[0];
+    let plan;
+    if (second) {
+      plan = 'Pair <b>' + esc(top.Bowler) + '</b> and <b>' + esc(second.Bowler) + '</b> in tandem to squeeze the scoring rate during critical overs.';
+    } else {
+      plan = 'Hold <b>' + esc(top.Bowler) + '</b> for the critical overs. No second option in this pool.';
+    }
+    out.innerHTML = head +
+      '<b>1. PRESSURE WEAPON:</b> <span class="pos">' + esc(top.Bowler) + '</span> bowls ' + top.Dot_Pct + '% dot balls at ' + top.Economy + ' economy. That dot-ball pressure forces batters into panic shots.' + (top.Balls < 100 ? ' <span class="gold">(only ' + top.Balls + ' balls, raise Min Balls before trusting this)</span>' : '') + '<br>' +
+      '<b>2. WICKET THREAT:</b> <b>' + esc(wk.Bowler) + '</b> leads with ' + wk.Wickets + ' wickets (average ' + wk.Average + ').<br>' +
+      '<b>3. CAPTAIN\'S PLAN:</b> ' + plan;
+
+  } else {
+    const m = rows[0];
+    const small = m.Balls < 12 ? ' <span class="gold">(only ' + m.Balls + ' balls, treat as indicative)</span>' : '';
+    let winner;
+    if (m.Outs >= 3 && m.SR < 125) {
+      winner = '<span class="neg">BOWLER DOMINATES:</span> Hold <b>' + esc(m.Bowler) + '</b> specifically for <b>' + esc(m.Batter) + '</b> (' + m.Outs + ' dismissals at just ' + m.SR + ' SR).';
+    } else if (m.SR >= 145) {
+      winner = '<span class="pos">BATTER HAS THE EDGE:</span> <b>' + esc(m.Batter) + '</b> scores at ' + m.SR + ' SR against <b>' + esc(m.Bowler) + '</b>. Think twice before using this match-up.';
+    } else {
+      winner = '<b>EVEN CONTEST:</b> Neutral match-up (' + m.SR + ' SR, ' + m.Dot_Pct + '% dots). Decide based on field and boundary sizes.';
+    }
+    out.innerHTML = head +
+      '<b>1. DUGOUT CALL:</b> ' + winner + small + '<br>' +
+      '<b>2. SAMPLE PROOF:</b> Across <b>' + m.Balls + ' balls</b>, ' + m.Runs + ' runs scored with ' + m.Boundaries + ' boundaries and ' + m.Outs + ' wickets.';
+  }
+}
+
+function copyBriefing() {
+  const text = $('briefBody').innerText;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => alert('Briefing copied.'), () => alert('Copy failed. Select the text and copy it manually.'));
+  } else {
+    alert('Copy not supported here. Select the text and copy it manually.');
+  }
+}
+
+function exportCSV() {
+  if (!currentExportRows.length) return alert('Run an analysis first.');
+  const csv = Papa.unparse(currentExportRows);
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'cricket_scout_coach_briefing.csv';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(link.href);
+}
+</script>
+</body>
+</html>
